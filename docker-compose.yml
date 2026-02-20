@@ -1,0 +1,46 @@
+version: "3.8"
+
+services:
+  # 1. Database
+  db:
+    image: postgres:15-alpine
+    restart: always
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: payment_db
+    ports:
+      - "5432:5432"
+
+  # 2. PSP Simulator (Port 4000)
+  psp-simulator:
+    build: ./PSP-simulator
+    ports:
+      - "4000:4000"
+    environment:
+      PORT: 4000
+
+  # 3. Gateway (Port 3000)
+  gateway:
+    build: ./Gateway
+    ports:
+      - "3000:3000"
+    depends_on:
+      - db
+      - psp-simulator
+    environment:
+      DATABASE_URL: "postgresql://postgres:postgres@db:5432/payment_db?schema=public"
+      # Addressing PSP by its container name and port 4000
+      SIMULATOR_URL: "http://psp-simulator:4000"
+      # Internal Gateway address for PSP callbacks (Docker bridge)
+      GATEWAY_PUBLIC_URL: "http://gateway:3000"
+
+  prisma-studio:
+    build: ./Gateway
+    command: npx prisma studio --browser none
+    ports:
+      - "5555:5555"
+    environment:
+      DATABASE_URL: "postgresql://postgres:postgres@db:5432/payment_db?schema=public"
+    depends_on:
+      - db
